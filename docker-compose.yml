@@ -1,0 +1,48 @@
+# Full stack for pos-checkout (OrbStack or Docker Desktop).
+#   docker compose up --build        # db + backend + frontend, open http://localhost:8091
+#   docker compose up -d db          # just PostgreSQL
+#   docker compose down              # stop (add -v to wipe the DB volume)
+services:
+  db:
+    image: postgres:16
+    container_name: pos-postgres
+    environment:
+      POSTGRES_DB: pos
+      POSTGRES_USER: pos
+      POSTGRES_PASSWORD: pos
+    ports:
+      - "5433:5432"
+    volumes:
+      - pos_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pos -d pos"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build: ./backend
+    container_name: pos-backend
+    environment:
+      SPRING_PROFILES_ACTIVE: postgres
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: pos
+      DB_USER: pos
+      DB_PASSWORD: pos
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8082:8082"
+
+  frontend:
+    build: ./frontend
+    container_name: pos-frontend
+    depends_on:
+      - backend
+    ports:
+      - "8091:80"
+
+volumes:
+  pos_pgdata:
